@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Heat Shield Pro — Smart Heatwave Safety & Cooling Map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-warm">
+  <!-- Top Navigation & Search -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">🛡️</span>
+      <div>
+        <h1>Heat Shield <span class="badge-pro">PRO</span></h1>
+        <p class="subtitle">Real-time Heatwave Guard & Cooling Network</p>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <div class="search-box">
+        <input id="cityInput" type="text" placeholder="Search city (e.g. Chennai, Delhi, Dubai)..." autocomplete="off" />
+        <button id="searchBtn" class="btn-icon" title="Search">🔍</button>
+        <button id="gpsBtn" class="btn-gps" title="Use Current GPS Location">📍 GPS</button>
+      </div>
+      <div id="searchResults" class="search-dropdown hidden"></div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="enableNotifyBtn" class="btn-pill" title="Enable Browser Push Notifications">🔔 Enable Alerts</button>
+      <button id="alertsBellBtn" class="btn-bell" title="View Notifications & Alerts">
+        🚨 <span id="alertCountBadge" class="bell-badge hidden">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Automatic Emergency Banner (Shown automatically when temperature is high!) -->
+  <section id="autoEmergencyBanner" class="emergency-banner hidden" role="alert">
+    <div class="emergency-banner-head">
+      <div class="emergency-pulse">🚨</div>
+      <div>
+        <h2 id="emergencyBannerTitle">HIGH TEMPERATURE EMERGENCY MODE ACTIVATED</h2>
+        <p id="emergencyBannerDesc">Extreme heat detected. Immediate cooling and emergency contacts are displayed below.</p>
+      </div>
+      <button id="findNearestShelterBtn" class="btn-white-danger">❄️ Nearest AC Shelter</button>
+    </div>
+    <div id="autoEmergencyGrid" class="auto-emergency-grid"></div>
+  </section>
+
+  <main class="container">
+    <!-- Hero Section: Live Temp + Dynamic Emoji + Heat Simulator -->
+    <section class="hero-grid">
+      <div class="card hero-temp-card" id="heroTempCard">
+        <div class="hero-top-row">
+          <div>
+            <span id="locationLabel" class="location-chip">📍 Loading...</span>
+            <span id="dataSourceChip" class="source-chip">Live</span>
+          </div>
+          <span id="tempBadge" class="status-badge">--</span>
+        </div>
+
+        <div class="hero-main">
+          <div class="emoji-stage">
+            <div id="tempEmoji" class="temp-emoji" aria-label="Temperature Emoji">☀️</div>
+          </div>
+          <div class="temp-readout">
+            <div class="temp-big"><span id="currentTemp">--</span><span class="deg">°C</span></div>
+            <div class="temp-advice" id="tempAdvice">Fetching live thermal conditions...</div>
+          </div>
+        </div>
+
+        <div class="metrics-strip">
+          <div class="metric-box">
+            <span class="metric-label">Feels Like / Heat Index</span>
+            <strong id="feelsLikeVal">--°C</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">UV Index</span>
+            <strong id="uvVal">--</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Humidity</span>
+            <strong id="humidityVal">--%</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Wind</span>
+            <strong id="windVal">-- km/h</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Heat Spike Simulator & Quick Alert Controls -->
+      <div class="card simulator-card">
+        <div class="card-header">
+          <h3>🌡️ Temperature Alert Tester</h3>
+          <span class="chip-muted">Test Auto-Emergency</span>
+        </div>
+        <p class="muted-text">Slide or tap a preset to simulate a temperature rise and see automatic emojis, alerts & emergency numbers trigger:</p>
+        <div class="sim-slider-row">
+          <input id="simSlider" type="range" min="10" max="48" value="34" step="1" />
+          <span id="simValLabel" class="sim-val">Live</span>
+        </div>
+        <div class="sim-presets">
+          <button class="preset-btn active" data-sim="live">📡 Live</button>
+          <button class="preset-btn" data-sim="22">😊 22°C</button>
+          <button class="preset-btn" data-sim="34">😅 34°C</button>
+          <button class="preset-btn" data-sim="38">🥵 38°C</button>
+          <button class="preset-btn" data-sim="42">🔥 42°C</button>
+          <button class="preset-btn danger" data-sim="46">🚨 46°C</button>
+        </div>
+        <div class="quick-stats-row">
+          <div class="mini-stat">
+            <span>⚠️ Warning at</span>
+            <strong id="warnThresholdDisplay">37°C</strong>
+          </div>
+          <div class="mini-stat">
+            <span>🚨 Emergency at</span>
+            <strong id="emergThresholdDisplay">40°C</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="tabs-bar" role="tablist">
+      <button class="tab-btn active" data-tab="spots">🗺️ Cooling Spots, Parks & Water</button>
+      <button class="tab-btn" data-tab="forecast">📈 24h & 7-Day Forecast</button>
+      <button class="tab-btn" data-tab="safety">🩺 Safety & Hydration</button>
+      <button class="tab-btn" data-tab="emergency">🚨 Emergency & Alerts</button>
+    </nav>
+
+    <!-- TAB 1: COOLING SPOTS, SHELTERS, PARKS & WATER -->
+    <section id="tab-spots" class="tab-panel active">
+      <div class="spots-toolbar">
+        <div class="filter-pills">
+          <button class="filter-pill active" data-cat="all">All Spots</button>
+          <button class="filter-pill" data-cat="shelter">❄️ AC Shelters</button>
+          <button class="filter-pill" data-cat="park">🌳 Shaded Parks</button>
+          <button class="filter-pill" data-cat="water">💧 Drinking Water</button>
+          <button class="filter-pill" data-cat="medical">🏥 Medical Aid</button>
+        </div>
+        <button id="openAddSpotBtn" class="btn-primary">+ Add Shelter / Water Spot</button>
+      </div>
+
+      <div class="spots-layout">
+        <div class="card map-card">
+          <div id="map" class="leaflet-box"></div>
+        </div>
+        <div class="spots-list-wrap">
+          <div id="spotsList" class="spots-list">
+            <div class="loading-box">Loading nearby shelters, parks & water stations...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: UPGRADED FORECAST -->
+    <section id="tab-forecast" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h3>⏱️ 24-Hour Temperature & Heat-Stress Curve</h3>
+          <span class="chip-muted">With Hourly Emoji Indicators</span>
+        </div>
+        <div id="hourlyChartWrap" class="chart-wrap"></div>
+        <div id="hourlyStrip" class="hourly-strip"></div>
+      </div>
+
+      <div class="card" style="margin-top: 1.25rem;">
+        <div class="card-header">
+          <h3>📅 7-Day Extended Heatwave Outlook</h3>
+          <span class="chip-muted">Max/Min • UV • Rain Risk</span>
+        </div>
+        <div id="dailyGrid" class="daily-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: UPGRADED SAFETY & HYDRATION HUB -->
+    <section id="tab-safety" class="tab-panel">
+      <div class="safety-grid">
+        <!-- Smart Hydration Tracker -->
+        <div class="card">
+          <div class="card-header">
+            <h3>💧 Smart Hydration Tracker</h3>
+            <span id="hydrationBadge" class="chip-muted">0 / 3000 ml</span>
+          </div>
+          <p class="muted-text">Daily target auto-adjusts based on current temperature.</p>
+          <div class="progress-track">
+            <div id="hydrationBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div class="hydration-actions">
+            <button class="btn-water" data-ml="250">+250ml Glass</button>
+            <button class="btn-water" data-ml="500">+500ml Bottle</button>
+            <button class="btn-water" data-ml="1000">+1L + ORS</button>
+          </div>
+          <div id="hydrationLogs" class="hydration-logs"></div>
+        </div>
+
+        <!-- Interactive Symptom Checker -->
+        <div class="card">
+          <div class="card-header">
+            <h3>🩺 Heat-Illness Symptom Triage</h3>
+            <span class="chip-muted">Tap symptoms felt</span>
+          </div>
+          <div class="symptom-chips" id="symptomChips">
+            <button class="sym-chip" data-sev="1">Muscle Cramps</button>
+            <button class="sym-chip" data-sev="2">Heavy Sweating</button>
+            <button class="sym-chip" data-sev="2">Dizziness / Weakness</button>
+            <button class="sym-chip" data-sev="2">Nausea / Headache</button>
+            <button class="sym-chip" data-sev="3">Hot Dry Skin (No Sweat)</button>
+            <button class="sym-chip" data-sev="3">Confusion / Fainting</button>
+          </div>
+          <div id="triageResult" class="triage-box">
+            Select any symptoms above to get immediate first-aid steps.
+          </div>
+        </div>
+      </div>
+
+      <!-- Vulnerable Groups & Protection Guide -->
+      <div class="card" style="margin-top: 1.25rem;">
+        <div class="card-header">
+          <h3>🛡️ Heatwave Protection Protocols</h3>
+        </div>
+        <div class="protocols-grid">
+          <div class="protocol-item">
+            <h4>👴 Elderly & Infants</h4>
+            <ul>
+              <li>Never leave children or pets in parked cars — temps jump +20°C in 10 mins.</li>
+              <li>Check on elderly neighbors twice daily during heat advisories.</li>
+              <li>Use wet cool towels on neck, wrists, and ankles.</li>
+            </ul>
+          </div>
+          <div class="protocol-item">
+            <h4>👷 Outdoor Workers</h4>
+            <ul>
+              <li>Follow 20-20-20 rule: every 20 mins, drink 200ml water & rest in shade.</li>
+              <li>Wear loose, light-colored cotton clothes and wide-brim hats.</li>
+              <li>Avoid heavy labor between 11:00 AM and 4:00 PM.</li>
+            </ul>
+          </div>
+          <div class="protocol-item">
+            <h4>🏠 Home Cooling</h4>
+            <ul>
+              <li>Close sun-facing curtains/blinds during peak afternoon hours.</li>
+              <li>Place a bowl of ice water in front of a table fan for instant cool air.</li>
+              <li>Unplug unused heat-generating electronics.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: EMERGENCY CONTACTS, SETTINGS & ALERT LOG -->
+    <section id="tab-emergency" class="tab-panel">
+      <div class="safety-grid">
+        <div class="card">
+          <div class="card-header">
+            <h3>📞 Emergency & ICE Contacts</h3>
+            <span class="chip-muted">One-Tap Call</span>
+          </div>
+          <form id="addEmergencyForm" class="inline-form">
+            <input id="emNameInput" type="text" placeholder="Contact Name (e.g. Mom, Local Doctor)" required />
+            <input id="emNumberInput" type="tel" placeholder="Phone Number" required />
+            <button type="submit" class="btn-primary">Add</button>
+          </form>
+          <div id="emergencyDirectory" class="emergency-directory"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>⚙️ Alert Thresholds & History</h3>
+            <button id="clearAlertsBtn" class="btn-small">Clear Log</button>
+          </div>
+          <form id="settingsForm" class="settings-form">
+            <label>
+              Warning Alert Temp (°C):
+              <input id="warnTempInput" type="number" min="25" max="45" value="37" />
+            </label>
+            <label>
+              Emergency Auto-Trigger Temp (°C):
+              <input id="emergTempInput" type="number" min="30" max="50" value="40" />
+            </label>
+            <label class="checkbox-row">
+              <input id="soundToggle" type="checkbox" checked />
+              Play Alert Chime on Heat Spike
+            </label>
+            <button type="submit" class="btn-primary">Save Thresholds</button>
+          </form>
+          <h4 style="margin-top: 1.25rem; margin-bottom: 0.5rem;">🔔 Recent Heat Alerts</h4>
+          <div id="alertsHistoryList" class="alerts-history"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Add New Cooling Spot / Water Station -->
+  <div id="addSpotModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3>📍 Add Cooling Shelter / Water Point</h3>
+        <button id="closeSpotModal" class="btn-icon">✖</button>
+      </div>
+      <form id="addSpotForm" class="modal-form">
+        <label>Spot Name
+          <input id="spotName" type="text" placeholder="e.g. Anna Nagar Water Kiosk" required />
+        </label>
+        <label>Category
+          <select id="spotCategory">
+            <option value="shelter">❄️ AC Cooling Shelter</option>
+            <option value="water">💧 Drinking Water Point</option>
+            <option value="park">🌳 Shaded Park</option>
+            <option value="medical">🏥 Medical Aid</option>
+          </select>
+        </label>
+        <label>Amenities (comma separated)
+          <input id="spotAmenities" type="text" placeholder="Chilled Water, Shade, ORS, Seating" />
+        </label>
+        <p class="muted-text">Uses your currently selected map coordinates.</p>
+        <button type="submit" class="btn-primary">Save Cooling Spot</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
